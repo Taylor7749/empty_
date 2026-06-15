@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Three.js GLB模型查看器</title>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0,0,0,0.6);
+            padding: 10px;
+            border-radius: 5px;
+            font-family: Arial, Helvetica, sans-serif;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        🖱️ 鼠标拖拽旋转视角 | 右键平移 | 滚动缩放
+    </div>
+
+    <!-- 通过 type="module" 导入现代 JavaScript 模块 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // --- 1. 初始化场景、透视相机、渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111122); // 设置深色背景
+
+        // 透视相机：视野(FOV)，宽高比，近平面，远平面
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(2, 2, 5); // 设置相机位置
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // --- 2. 添加轨道控制器，支持交互 ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;      // 惯性效果
+        controls.dampingFactor = 0.05;
+        controls.screenSpacePanning = true; // 避免平移时倾斜相机
+        controls.enableZoom = true;
+        controls.autoRotate = false;
+        controls.target.set(0, 0, 0);
+
+        // --- 3. 添加灯光 ---
+        // 环境光，提供基础照明
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        
+        // 主光源：方向光，产生立体感
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+        directionalLight.position.set(1, 2, 1);
+        scene.add(directionalLight);
+        
+        // 辅助背光，照亮背面
+        const backLight = new THREE.DirectionalLight(0x88aaff, 0.5);
+        backLight.position.set(-1, 1, -1);
+        scene.add(backLight);
+        
+        // 可选：辅助网格地板 (帮助观察模型位置)
+        const gridHelper = new THREE.GridHelper(10, 20, 0x888888, 0x444444);
+        scene.add(gridHelper);
+        
+        // 可选：简单的地面反射辅助轴线
+        // const axesHelper = new THREE.AxesHelper(5);
+        // scene.add(axesHelper);
+
+        // --- 4. 加载 GLB 模型 ---
+        const loader = new GLTFLoader();
+        // *** 重要：请确保模型文件路径正确！***
+        const modelPath = '九转大肠.glb'; // <-- 修改为你的模型路径
+        
+        loader.load(modelPath, 
+            (gltf) => {
+                // 加载成功
+                const model = gltf.scene;
+                scene.add(model);
+                
+                // 可选：模型太大或太小时，调整其缩放比例
+                // model.scale.set(1.5, 1.5, 1.5);
+                // 可选：调整模型位置
+                // model.position.y = -1;
+                
+                console.log('✅ 模型加载成功', model);
+            },
+            (xhr) => {
+                // 加载进度
+                console.log(`📦 加载进度: ${(xhr.loaded / xhr.total * 100)}%`);
+            },
+            (error) => {
+                // 加载失败
+                console.error('❌ 模型加载失败:', error);
+            }
+        );
+
+        // --- 5. 动画循环 ---
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); // 更新控制器（支持惯性）
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // --- 6. 处理窗口大小变化 ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>
